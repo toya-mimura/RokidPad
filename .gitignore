@@ -1,0 +1,21 @@
+# Gradle / Android
+.gradle/
+build/
+app/build/
+local.properties
+*.apk
+*.log
+
+# 辞書（GPLのSKK辞書から tools/convert-skk.ps1 で生成する。容量が大きいのでコミットしない）
+app/src/main/assets/skk.txt
+tools/dict/
+
+# 作業用
+*.png
+ui.xml
+ui*.txt
+.idea/
+*.iml
+
+# 秘密情報（EmberのbotキーはグラスのAndroid/data側に置く。リポジトリには入れない）
+ember.txt
