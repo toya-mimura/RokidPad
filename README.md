@@ -2,7 +2,7 @@
 
 Rokid AIグラス（RV101）で、外付けBluetoothキーボードを使って日本語のメモを書き、Emberに送るためのミニエディタ。
 
-- 自作キーボード **Peaky 8-bit**（ZMK、8キーのコード入力）での利用を主な目的にしている
+- 自作キーボード **[Peaky 8-bit](https://journal.peaky8bit.fyi/)**（[ZMK、8キーのコード入力](https://github.com/toya-mimura/zmk-config-peaky8bit)）での利用を主な目的にしている
 - 一般的なBluetoothキーボード（例：Qlicks PowerKeyboard）でも使える
 - 黒背景（＝グラスでは透明）に緑の等幅文字。画面は 480×640
 
