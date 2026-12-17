@@ -4,6 +4,11 @@
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="com.toyamimura.rokidpad.permission.TOGGLE_WIFI" />
+    <queries>
+        <package android:name="com.toyamimura.rokidpad.wifi" />
+    </queries>
     <application
         android:label="RokidPad"
         android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen">

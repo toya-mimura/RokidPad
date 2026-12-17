@@ -13,3 +13,4 @@ dependencyResolutionManagement {
 }
 rootProject.name = "RokidPad"
 include(":app")
+include(":wifihelper")

@@ -119,9 +119,19 @@ class MainActivity : Activity() {
             Item({ "文字を小さく" }) { if (sizeIdx > 0) sizeIdx-- },
             Item({ "保存" }) { save(); flash = "保存しました" },
             Item({ "新しい文書" }) { newDocument() },
+            Item({ "文書一覧（履歴）" }) { openDocs() },
             Item({ "Emberに送信" }) {
                 commitPre(); save()
                 flash = if (buf.isBlank()) "送る文章がありません" else ember.enqueue(buf.toString())
+                if (ember.pending() > 0) ensureOnline()
+            },
+            Item({ "未送信を送る（${ember.pending()}件）" }) {
+                if (ember.pending() == 0) flash = "未送信はありません"
+                else {
+                    flash = "未送信を送ります…"
+                    // Wi-Fiがオフならオンにする（つながった時点で自動送信される）
+                    if (WifiControl.isEnabled(this)) ember.flush() else ensureOnline()
+                }
             },
             Item({ "キーボードをつなぐ" }) {
                 commitPre(); save()
@@ -130,28 +140,101 @@ class MainActivity : Activity() {
             Item({ "閉じる" }) { },
         )
 
-        if (draft.exists()) { buf.append(draft.readText()); cursor = buf.length }
+        buf.append(docs.loadCurrent()); cursor = buf.length
         flash = "辞書を読み込み中…"
         dict.loadAsync { runOnUiThread { flash = "辞書OK"; render() } }
         ember.start()
         render()
     }
 
-    private val ember by lazy { EmberSender(this) { m -> runOnUiThread { flash = m; render() } } }
+    private val docs by lazy { DocStore(this) }
+    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+    private var wifiByUs = false   // 送信のために自分でWi-Fiをオンにしたか
+
+    private val ember by lazy {
+        EmberSender(this) { m ->
+            runOnUiThread {
+                flash = m
+                // 送信が終わったら、自分でオンにしたWi-Fiはオフに戻す
+                if (wifiByUs) { wifiByUs = false; handler.removeCallbacksAndMessages(null); WifiControl.set(this, false) }
+                render()
+            }
+        }
+    }
+
+    /** オフラインなら補助アプリにWi-Fiをオンにしてもらう（つながると自動で送信される） */
+    private fun ensureOnline() {
+        if (WifiControl.isEnabled(this)) return
+        if (!WifiControl.set(this, true)) { flash = "Wi-Fi補助アプリが入っていません"; return }
+        wifiByUs = true
+        flash = "Wi-Fiをオンにしています…"
+        handler.postDelayed({
+            if (wifiByUs) {
+                wifiByUs = false; WifiControl.set(this, false)
+                flash = "Wi-Fiにつながりませんでした（未送信は残っています）"; render()
+            }
+        }, 45_000)
+    }
 
     override fun onDestroy() { super.onDestroy(); ember.stop() }
 
     override fun onPause() { super.onPause(); commitPre(); save() }
 
-    private fun save() { draft.writeText(buf.toString()); dirtyCount = 0 }
+    private fun save() { docs.save(buf.toString()); dirtyCount = 0 }
 
     private fun newDocument() {
-        commitPre()
-        if (buf.isNotBlank()) {
-            val name = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.JAPAN).format(Date())
-            File(historyDir, "$name.txt").writeText(buf.toString())
+        commitPre(); save()
+        docs.startNew()
+        buf.clear(); cursor = 0; flash = "新しい文書（前の文書は一覧に残っています）"
+    }
+
+    // ---------- 文書一覧 ----------
+    private var docsOpen = false
+    private var docsSel = 0
+    private var docsFiles: List<File> = emptyList()
+    private var deleteArmed: String? = null
+
+    private fun openDocs() {
+        commitPre(); save()
+        docsFiles = docs.list(); docsSel = 0; deleteArmed = null; docsOpen = true
+    }
+
+    private fun docLabel(f: File): String {
+        val date = SimpleDateFormat("MM/dd HH:mm", Locale.JAPAN).format(Date(f.lastModified()))
+        val first = f.readText().lineSequence().firstOrNull { it.isNotBlank() }?.trim() ?: ""
+        val mark = if (f.name == docs.current) "●" else " "
+        return "$mark$date ${first.take(14)}"
+    }
+
+    private fun handleDocs(e: KeyEvent): Boolean {
+        val n = docsFiles.size + 1   // 先頭は「＋新しい文書」
+        when (e.keyCode) {
+            KeyEvent.KEYCODE_DPAD_UP -> { docsSel = (docsSel + n - 1) % n; deleteArmed = null }
+            KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_TAB -> { docsSel = (docsSel + 1) % n; deleteArmed = null }
+            KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> {
+                docsOpen = false
+                if (docsSel == 0) newDocument()
+                else {
+                    val f = docsFiles[docsSel - 1]
+                    buf.clear(); buf.append(docs.open(f.name)); cursor = buf.length
+                    flash = "開きました"
+                }
+            }
+            KeyEvent.KEYCODE_DEL, KeyEvent.KEYCODE_FORWARD_DEL -> {
+                if (docsSel == 0) return true
+                val f = docsFiles[docsSel - 1]
+                if (deleteArmed == f.name) {
+                    val wasCurrent = f.name == docs.current
+                    docs.delete(f.name)
+                    if (wasCurrent) { buf.clear(); cursor = 0 }
+                    docsFiles = docs.list(); docsSel = minOf(docsSel, docsFiles.size); deleteArmed = null
+                    flash = "削除しました"
+                } else { deleteArmed = f.name; flash = "もう一度 Delete で削除" }
+            }
+            KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_BACK -> docsOpen = false
+            else -> {}
         }
-        buf.clear(); cursor = 0; save(); flash = "新しい文書（前の文書は履歴へ）"
+        return true
     }
 
     private fun cycleMode() {
@@ -172,6 +255,7 @@ class MainActivity : Activity() {
         val handled = when {
             !external -> handleTouchpad(e)
             menuOpen -> handleMenu(e)
+            docsOpen -> handleDocs(e)
             segs != null -> handleConvert(e)
             else -> handleKeyboard(e)
         }
@@ -189,7 +273,7 @@ class MainActivity : Activity() {
             KeyEvent.KEYCODE_DPAD_LEFT -> scroll.smoothScrollBy(0, -body.lineHeight * 4)
             KeyEvent.KEYCODE_DPAD_RIGHT -> scroll.smoothScrollBy(0, body.lineHeight * 4)
             KeyEvent.KEYCODE_BACK -> {
-                if (menuOpen) { menuOpen = false; return true }
+                if (menuOpen || docsOpen) { menuOpen = false; docsOpen = false; return true }
                 val now = System.currentTimeMillis()
                 if (now - lastBack < 2000) { commitPre(); save(); finish() }
                 else { lastBack = now; flash = "もう一度ダブルタップで終了" }
@@ -418,6 +502,21 @@ class MainActivity : Activity() {
                 }
             }
             m.append("\n↑↓ 選択  Enter 決定  Esc 閉じる")
+            menuView.text = m; menuView.visibility = View.VISIBLE
+        } else if (docsOpen) {
+            val m = SpannableStringBuilder("文書一覧  ●=いま開いている文書\n\n")
+            val labels = listOf("＋ 新しい文書") + docsFiles.map { docLabel(it) }
+            // 選択中の行が見えるように、前後だけ表示する
+            val from = maxOf(0, minOf(docsSel - 4, labels.size - 9))
+            for (i in from until minOf(labels.size, from + 9)) {
+                val start = m.length
+                m.append(if (i == docsSel) "▶" else " ").append(labels[i]).append('\n')
+                if (i == docsSel) {
+                    m.setSpan(BackgroundColorSpan(green), start, m.length - 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    m.setSpan(ForegroundColorSpan(Color.BLACK), start, m.length - 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                }
+            }
+            m.append("\n${docsSel + 1}/${labels.size}  Enter 開く  Del×2 削除\nEsc 閉じる")
             menuView.text = m; menuView.visibility = View.VISIBLE
         } else menuView.visibility = View.GONE
 

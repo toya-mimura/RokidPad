@@ -14,6 +14,8 @@ if (-not (Test-Path 'app\src\main\assets\skk.txt')) {
 cmd /c "C:\Android\gradle-8.7\bin\gradle.bat assembleDebug --console=plain"
 if ($LASTEXITCODE -ne 0) { Write-Host 'ビルド失敗'; exit 1 }
 
+# Wi-Fi補助アプリを先に入れる（RokidPadがその権限を使うため）
+adb install -r wifihelper\build\outputs\apk\debug\wifihelper-debug.apk
 adb install -r app\build\outputs\apk\debug\app-debug.apk
 adb shell pm grant com.toyamimura.rokidpad android.permission.BLUETOOTH_SCAN
 adb shell pm grant com.toyamimura.rokidpad android.permission.BLUETOOTH_CONNECT
