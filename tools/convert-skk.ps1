@@ -8,7 +8,7 @@ if (-not (Test-Path $src)) {
     $ProgressPreference = 'SilentlyContinue'
     Invoke-WebRequest -UseBasicParsing https://raw.githubusercontent.com/skk-dev/dict/master/SKK-JISYO.L -OutFile $src
 }
-$dstDir = Join-Path $root 'app\src\main\assets'
+$dstDir = Join-Path $root 'ime\src\main\assets'
 New-Item -ItemType Directory -Force $dstDir | Out-Null
 $dst = Join-Path $dstDir 'skk.txt'
 $enc = [Text.Encoding]::GetEncoding(51932)   # EUC-JP

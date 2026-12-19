@@ -1,6 +1,10 @@
 package com.toyamimura.rokidpad
 
 import android.app.Activity
+import com.toyamimura.rokid.ime.Converter
+import com.toyamimura.rokid.ime.KanjiDict
+import com.toyamimura.rokid.ime.Romaji
+import com.toyamimura.rokid.ime.Seg
 import android.graphics.Color
 import android.graphics.Typeface
 import android.os.Bundle

@@ -6,6 +6,15 @@ Rokid AIグラス（RV101）で、外付けBluetoothキーボードを使って�
 - 一般的なBluetoothキーボード（例：Qlicks PowerKeyboard）でも使える
 - 黒背景（＝グラスでは透明）に緑の等幅文字。画面は 480×640
 
+このリポジトリには、次のアプリ・部品が入っている。
+
+| モジュール | パッケージ | 役割 |
+|---|---|---|
+| `app` | `com.toyamimura.rokidpad` | **RokidPad**：メモ・文書を書く |
+| `ember` | `com.toyamimura.rokidember` | **RokidEmber**：Emberのルームを読む・書く（[下記](#rokidember)） |
+| `ime` | `com.toyamimura.rokid.ime` | 共通部品：ローマ字かな変換、かな漢字変換、辞書、入力欄エンジン |
+| `wifihelper` | `com.toyamimura.rokidpad.wifi` | Wi-Fi補助（両アプリから使う） |
+
 ## できること
 
 - 文字入力、カーソル移動、改行、削除
@@ -137,6 +146,51 @@ Emberのbot API（`POST /rooms/<ルームID>/<botキー>/messages`、`Content-Ty
     adb shell cmd wifi connect-network "テザリング名" wpa2 "パスワード"
     ```
 - PCから手動でオンにするなら `adb shell svc wifi enable`
+
+## RokidEmber
+
+Emberのルームをグラスで読み書きするアプリ。Rokidのスライドメニューの **RokidEmber** から開く。
+
+- 開いている間はWi-Fiが要るので、オフなら補助アプリでオンにし、閉じるとオフに戻す
+- ルームを開いている間は15秒ごとに新着を確認する
+- RokidPadと同じbot（同じキー）で、botが参加しているルームならどこでも読み書きできる
+
+### ルーム一覧
+
+| 操作 | 動き |
+|---|---|
+| ↑ ↓（タッチパッドは左右スワイプ） | 選択 |
+| Enter / →（タッチパッドはタップ） | ルームを開く |
+| R / F5 | 更新（設定ファイルも読み直す） |
+| タッチパッドのダブルタップ2回 | 終了 |
+
+● が付いているルームは新着あり（前回開いたときより新しいメッセージがある）。
+
+### ルームの中
+
+| 操作 | 動き |
+|---|---|
+| 文字を打つ | 下の入力欄に入力（最初は「かな」モード。かな漢字変換の操作はRokidPadと同じ） |
+| Enter | 送信（未確定・変換中の文字があるときは確定） |
+| Shift + Enter | 改行 |
+| ↑ ↓ / PageUp PageDown（タッチパッドは左右スワイプ） | スクロール |
+| Esc / ← / Menu（入力欄が空のとき）、タッチパッドのダブルタップ | ルーム一覧に戻る |
+| F5 | 読み直す |
+
+### 設定ファイル
+
+グラスの `/sdcard/Android/data/com.toyamimura.rokidember/files/` に置く（リポジトリには入れない）。
+
+- `ember.txt`：RokidPadと同じ、botの投稿URL（サーバーとbotキーを取り出して使う）
+- `rooms.txt`：一覧に出すルーム。`表示名<TAB>ルームID` を1行ずつ。並び順もこの順になる
+
+```
+adb shell mkdir -p /sdcard/Android/data/com.toyamimura.rokidember/files
+adb push ember.txt /sdcard/Android/data/com.toyamimura.rokidember/files/ember.txt
+adb push rooms.txt /sdcard/Android/data/com.toyamimura.rokidember/files/rooms.txt
+```
+
+ルームIDは、EmberのルームのURLの `/rooms/` の後ろの部分。
 
 ## 開発環境（Windows）
 

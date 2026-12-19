@@ -1,4 +1,4 @@
-package com.toyamimura.rokidpad
+package com.toyamimura.rokid.ime
 
 import android.content.Context
 import java.io.File

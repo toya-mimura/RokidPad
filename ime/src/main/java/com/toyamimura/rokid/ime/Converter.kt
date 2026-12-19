@@ -1,4 +1,4 @@
-package com.toyamimura.rokidpad
+package com.toyamimura.rokid.ime
 
 /** 変換中の1文節 */
 class Seg(val reading: String, val cands: List<String>, var idx: Int = 0) {

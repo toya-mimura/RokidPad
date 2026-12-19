@@ -1,4 +1,4 @@
-package com.toyamimura.rokidpad
+package com.toyamimura.rokid.ime
 
 /** ローマ字 → ひらがな変換（シンプルな逐次変換） */
 object Romaji {
